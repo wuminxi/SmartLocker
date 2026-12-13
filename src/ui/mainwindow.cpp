@@ -299,9 +299,9 @@ void MainWindow::onDevicesChanged()
     m_lockersPage->refreshDeviceList();
 }
 
-void MainWindow::onEventRaised(const EventRecord &event)
+void MainWindow::onEventRaised(const EventRecord &)
 {
-    m_dashboardPage->appendEvent(event);
+    // 总览页自行连接 eventRaised 追加列表项，此处只刷新顶部统计，避免重复插入
     refreshPills();
 }
 

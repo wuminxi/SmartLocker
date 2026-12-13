@@ -179,6 +179,7 @@ void LockerService::onMessageReceived(const proto::Message &msg)
         DeviceRecord rec = m_devices.at(idx);
         rec.online = true;
         rec.lastSeen = proto::currentTimestampString();
+        m_devices[idx] = rec;
         m_db->upsertDevice(rec);
         raiseEvent(msg.deviceId, -1, QStringLiteral("device_online"),
                    QStringLiteral("柜机注册成功：%1，共 %2 个格口")
