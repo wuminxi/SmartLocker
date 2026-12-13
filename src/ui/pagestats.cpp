@@ -137,7 +137,8 @@ void StatsPage::rebuildBarChart()
     int maxValue = 1;
     for (const HourCount &h : buckets) {
         *set << h.count;
-        categories << h.hour;
+        // 只显示小时数字，避免 12 个 "HH:00" 标签在窄图里被截断
+        categories << h.hour.left(2);
         maxValue = qMax(maxValue, h.count);
     }
 
@@ -154,7 +155,8 @@ void StatsPage::rebuildBarChart()
 
     auto *axisX = new QBarCategoryAxis;
     axisX->append(categories);
-    axisX->setLabelsAngle(-45);
+    axisX->setLabelsAngle(0);
+    axisX->setTitleText(QStringLiteral("时段（小时）"));
     chart->addAxis(axisX, Qt::AlignBottom);
     series->attachAxis(axisX);
 
