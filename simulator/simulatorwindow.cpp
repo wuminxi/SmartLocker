@@ -186,6 +186,26 @@ void SimulatorWindow::onRemoveDevice()
     rebuildDoorGrid();
 }
 
+void SimulatorWindow::setServer(const QString &host, quint16 port)
+{
+    if (!host.trimmed().isEmpty())
+        m_hostEdit->setText(host.trimmed());
+    if (port > 0)
+        m_portSpin->setValue(port);
+}
+
+void SimulatorWindow::connectAllNow()
+{
+    for (VirtualDevice *dev : m_devices) {
+        m_log->appendPlainText(QStringLiteral("%1 [%2] 系统  发起连接 %3:%4")
+                                   .arg(QDateTime::currentDateTime().toString(QStringLiteral("HH:mm:ss.zzz")),
+                                        dev->deviceId(),
+                                        m_hostEdit->text().trimmed())
+                                   .arg(m_portSpin->value()));
+    }
+    onConnectAll();
+}
+
 void SimulatorWindow::onConnectAll()
 {
     for (VirtualDevice *dev : m_devices)

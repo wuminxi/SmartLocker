@@ -23,6 +23,10 @@ class SimulatorWindow : public QMainWindow
 public:
     explicit SimulatorWindow(QWidget *parent = nullptr);
 
+    // 供启动参数/配置文件调用：预设服务器地址并立即连接全部虚拟柜机
+    void setServer(const QString &host, quint16 port);
+    void connectAllNow();
+
 private slots:
     void onAddDevice();
     void onRemoveDevice();
