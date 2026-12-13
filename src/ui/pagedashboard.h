@@ -29,7 +29,8 @@ signals:
     void jumpToLockersRequested();
 
 private:
-    QFrame *createStatCard(const QString &label, const QString &hint, QLabel **valueLabel);
+    QFrame *createStatCard(const QString &iconName, const QString &iconColor, const QString &tint,
+                           const QString &label, const QString &hint, QLabel **valueLabel);
 
     LockerService *m_service = nullptr;
     DeviceModel *m_deviceModel = nullptr;

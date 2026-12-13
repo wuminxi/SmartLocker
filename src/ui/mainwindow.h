@@ -34,6 +34,13 @@ public:
     explicit MainWindow(QWidget *parent = nullptr);
     ~MainWindow() override;
 
+    // 依次切换导航页并导出窗口截图，用于课程设计报告的证据图
+    QStringList exportPageShots(const QString &dir);
+    // 用指定取件码走一遍校验与开柜，便于截图呈现命令应答链路
+    void runPickupDemo(const QString &code);
+    // 业务服务入口（仅供截图/自检工具造数据使用）
+    LockerService *service() const { return m_service; }
+
 signals:
     void frameLogged(const QString &direction, const QString &deviceId, const QString &msgType,
                      const QByteArray &raw, bool ok);
@@ -57,6 +64,8 @@ private:
     void setupUi();
     void setupService();
     void shutdown();
+    // 导航图标跟随选中态换色（选中白、其余灰蓝）
+    void updateNavIcons();
 
     QThread m_workerThread;
     ServerWorker *m_worker = nullptr;

@@ -110,6 +110,22 @@ void CommandModel::clear()
     endResetModel();
 }
 
+bool CommandModel::containsCommand(qint64 id) const
+{
+    for (const CommandRecord &r : m_list) {
+        if (r.id == id)
+            return true;
+    }
+    return false;
+}
+
+CommandRecord CommandModel::commandAt(int row) const
+{
+    if (row < 0 || row >= m_list.size())
+        return CommandRecord();
+    return m_list.at(row);
+}
+
 QString CommandModel::statusText(const QString &status)
 {
     if (status == QLatin1String("pending"))

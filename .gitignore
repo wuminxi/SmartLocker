@@ -32,3 +32,6 @@ logs/
 Thumbs.db
 .DS_Store
 desktop.ini
+
+# 打包输出（本地生成，不入库）
+dist/

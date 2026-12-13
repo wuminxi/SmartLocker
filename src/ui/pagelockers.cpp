@@ -22,26 +22,30 @@ constexpr int kGridColumns = 6;
 
 QString doorButtonStyle(const QString &state)
 {
-    QString bg = QStringLiteral("#F4F6F9");
-    QString border = QStringLiteral("#D5DDE8");
-    QString color = QStringLiteral("#25313F");
+    QString bg = QStringLiteral("#F8FAFE");
+    QString border = QStringLiteral("#E4EBF5");
+    QString color = QStringLiteral("#64748B");
     if (state == QLatin1String(proto::door::Occupied)) {
-        bg = QStringLiteral("#E8F1FB");
-        border = QStringLiteral("#A9C9E8");
-        color = QStringLiteral("#1F6FB2");
+        bg = QStringLiteral("qlineargradient(x1:0, y1:0, x2:0, y2:1, "
+                            "stop:0 #EFF6FF, stop:1 #DEEBFF)");
+        border = QStringLiteral("#BFD7F7");
+        color = QStringLiteral("#1D4ED8");
     } else if (state == QLatin1String(proto::door::Open)) {
-        bg = QStringLiteral("#FFF4E0");
-        border = QStringLiteral("#EBC27B");
-        color = QStringLiteral("#B9770B");
+        bg = QStringLiteral("qlineargradient(x1:0, y1:0, x2:0, y2:1, "
+                            "stop:0 #FFF9EC, stop:1 #FEEDD2)");
+        border = QStringLiteral("#F2CE8E");
+        color = QStringLiteral("#B45309");
     } else if (state == QLatin1String(proto::door::Fault)) {
-        bg = QStringLiteral("#FDECEA");
-        border = QStringLiteral("#E7B4AD");
+        bg = QStringLiteral("qlineargradient(x1:0, y1:0, x2:0, y2:1, "
+                            "stop:0 #FEF3F1, stop:1 #FCE4E1)");
+        border = QStringLiteral("#F3BEB6");
         color = QStringLiteral("#C0392B");
     }
     return QStringLiteral(
-               "QPushButton{background:%1;border:1px solid %2;border-radius:8px;color:%3;"
-               "font-size:16px;font-weight:700;min-width:76px;min-height:54px;}"
-               "QPushButton:hover{border-color:#1F6FB2;}")
+               "QPushButton{background:%1;border:1px solid %2;border-radius:10px;color:%3;"
+               "font-size:17px;font-weight:700;min-width:78px;min-height:50px;}"
+               "QPushButton:hover{border-color:#2F6FED;}"
+               "QPushButton:pressed{background:#EAF2FE;}")
         .arg(bg, border, color);
 }
 }
@@ -70,10 +74,15 @@ LockersPage::LockersPage(LockerService *service, DeviceModel *deviceModel, Locke
     m_deviceTable->verticalHeader()->setDefaultSectionSize(36);
     m_deviceTable->setShowGrid(false);
     m_deviceTable->setAlternatingRowColors(true);
-    m_deviceTable->horizontalHeader()->setStretchLastSection(true);
-    for (int c = 0; c < DeviceModel::ColumnCount; ++c)
-        m_deviceTable->horizontalHeader()->setSectionResizeMode(c, QHeaderView::ResizeToContents);
+    m_deviceTable->horizontalHeader()->setStretchLastSection(false);
+    m_deviceTable->horizontalHeader()->setSectionResizeMode(DeviceModel::ColId, QHeaderView::ResizeToContents);
+    m_deviceTable->horizontalHeader()->setSectionResizeMode(DeviceModel::ColLocation, QHeaderView::Stretch);
+    // 左侧栏较窄，只展示柜机编号与安装位置，其余列供总览页使用
+    for (int c = DeviceModel::ColModel; c < DeviceModel::ColumnCount; ++c)
+        m_deviceTable->setColumnHidden(c, true);
+    m_deviceTable->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     leftCard->layout()->addWidget(m_deviceTable);
+    leftCard->setMinimumWidth(300);
     splitter->addWidget(leftCard);
 
     // ---- 右：信息 + 格口网格 + 明细 ----
@@ -152,8 +161,9 @@ LockersPage::LockersPage(LockerService *service, DeviceModel *deviceModel, Locke
     rightLayout->addWidget(detailCard, 2);
 
     splitter->addWidget(right);
-    splitter->setStretchFactor(0, 2);
-    splitter->setStretchFactor(1, 7);
+    splitter->setStretchFactor(0, 3);
+    splitter->setStretchFactor(1, 8);
+    splitter->setSizes({330, 1050});
     root->addWidget(splitter);
 
     connect(m_deviceTable->selectionModel(), &QItemSelectionModel::selectionChanged,
@@ -163,6 +173,7 @@ LockersPage::LockersPage(LockerService *service, DeviceModel *deviceModel, Locke
     connect(m_btnOpen, &QPushButton::clicked, this, &LockersPage::onOpenDoor);
     connect(m_btnRelease, &QPushButton::clicked, this, &LockersPage::onReleaseDoor);
     connect(m_btnSync, &QPushButton::clicked, this, &LockersPage::onSyncStatus);
+    connect(m_service, &LockerService::doorsChanged, this, &LockersPage::onDoorsChanged);
 
     refreshDeviceList();
 }
@@ -195,11 +206,21 @@ void LockersPage::onDeviceSelectionChanged()
         return;
     const QString deviceId = m_deviceModel->deviceAt(rows.first().row()).deviceId;
     if (deviceId == m_currentDevice) {
-        updateInfoBar();
+        refreshSelectedDevice();
         return;
     }
     m_currentDevice = deviceId;
     m_currentDoor = 0;
+    refreshSelectedDevice();
+}
+
+// 格口数量或状态变化（如注册后补齐格口模型）后，保证网格与明细表同步刷新
+void LockersPage::onDoorsChanged(const QString &deviceId)
+{
+    if (!deviceId.isEmpty() && deviceId != m_currentDevice)
+        return;
+    if (m_currentDevice.isEmpty())
+        return;
     refreshSelectedDevice();
 }
 

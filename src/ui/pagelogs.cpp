@@ -67,8 +67,11 @@ LogsPage::LogsPage(Database *db, LogModel *logModel, QWidget *parent)
     m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_table->verticalHeader()->setVisible(false);
     m_table->verticalHeader()->setDefaultSectionSize(28);
-    m_table->horizontalHeader()->setStretchLastSection(true);
+    m_table->horizontalHeader()->setStretchLastSection(false);
+    for (int c = 0; c < LogModel::ColumnCount; ++c)
+        m_table->horizontalHeader()->setSectionResizeMode(c, QHeaderView::ResizeToContents);
     m_table->horizontalHeader()->setSectionResizeMode(LogModel::ColRaw, QHeaderView::Stretch);
+    m_table->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_table->setShowGrid(false);
     m_table->setAlternatingRowColors(true);
     tableCard->layout()->addWidget(m_table);
@@ -116,6 +119,9 @@ void LogsPage::reload()
     m_summary->setText(QStringLiteral("显示 %1 条 · 累计 %2 条")
                            .arg(m_logModel->rowCount())
                            .arg(m_db->logCount()));
+    // 默认选中最新一条，右侧直接显示完整报文
+    if (m_logModel->rowCount() > 0 && !m_table->currentIndex().isValid())
+        m_table->selectRow(0);
 }
 
 void LogsPage::appendLog(const QString &direction, const QString &deviceId, const QString &msgType,

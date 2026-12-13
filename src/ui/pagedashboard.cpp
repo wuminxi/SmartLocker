@@ -27,10 +27,18 @@ DashboardPage::DashboardPage(LockerService *service, DeviceModel *deviceModel,
     // ---- 指标卡 ----
     auto *cards = new QHBoxLayout;
     cards->setSpacing(14);
-    cards->addWidget(createStatCard(QStringLiteral("在线柜机"), QStringLiteral("已建立 TCP 通信链路"), &m_onlineValue));
-    cards->addWidget(createStatCard(QStringLiteral("格口总数"), QStringLiteral("全部柜机格口合计"), &m_doorValue));
-    cards->addWidget(createStatCard(QStringLiteral("已占用格口"), QStringLiteral("内有待取包裹"), &m_occupiedValue));
-    cards->addWidget(createStatCard(QStringLiteral("今日开柜"), QStringLiteral("成功开柜次数"), &m_todayValue));
+    cards->addWidget(createStatCard(QStringLiteral("server"), theme::primary(),
+                                    QStringLiteral("#EAF2FE"), QStringLiteral("在线柜机"),
+                                    QStringLiteral("已建立 TCP 通信链路"), &m_onlineValue));
+    cards->addWidget(createStatCard(QStringLiteral("grid-2x2"), QStringLiteral("#5B62E8"),
+                                    QStringLiteral("#EDEDFD"), QStringLiteral("格口总数"),
+                                    QStringLiteral("全部柜机格口合计"), &m_doorValue));
+    cards->addWidget(createStatCard(QStringLiteral("package"), theme::warning(),
+                                    QStringLiteral("#FEF4E4"), QStringLiteral("已占用格口"),
+                                    QStringLiteral("内有待取包裹"), &m_occupiedValue));
+    cards->addWidget(createStatCard(QStringLiteral("door-open"), theme::success(),
+                                    QStringLiteral("#E7F7F0"), QStringLiteral("今日开柜"),
+                                    QStringLiteral("成功开柜次数"), &m_todayValue));
     root->addLayout(cards);
 
     auto *body = new QHBoxLayout;
@@ -46,11 +54,36 @@ DashboardPage::DashboardPage(LockerService *service, DeviceModel *deviceModel,
     m_deviceTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_deviceTable->verticalHeader()->setVisible(false);
     m_deviceTable->verticalHeader()->setDefaultSectionSize(34);
-    m_deviceTable->horizontalHeader()->setStretchLastSection(true);
-    m_deviceTable->horizontalHeader()->setSectionResizeMode(DeviceModel::ColId, QHeaderView::ResizeToContents);
-    m_deviceTable->horizontalHeader()->setSectionResizeMode(DeviceModel::ColLocation, QHeaderView::Stretch);
+    m_deviceTable->horizontalHeader()->setStretchLastSection(false);
     m_deviceTable->setShowGrid(false);
-    tableCard->layout()->addWidget(m_deviceTable);
+    for (int c = 0; c < DeviceModel::ColumnCount; ++c)
+        m_deviceTable->horizontalHeader()->setSectionResizeMode(c, QHeaderView::ResizeToContents);
+    m_deviceTable->horizontalHeader()->setSectionResizeMode(DeviceModel::ColLocation, QHeaderView::Stretch);
+    m_deviceTable->horizontalHeader()->setMinimumSectionSize(56);
+    m_deviceTable->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    auto *tableLayout = qobject_cast<QVBoxLayout *>(tableCard->layout());
+    tableLayout->addWidget(m_deviceTable, 1);
+
+    // ---- 卡片底部：链路说明 + 装饰插画（填满表格下方的留白）----
+    auto *banner = new QWidget(tableCard);
+    auto *bannerLayout = new QHBoxLayout(banner);
+    bannerLayout->setContentsMargins(4, 2, 4, 0);
+    bannerLayout->setSpacing(14);
+    auto *heroHint = new QLabel(
+        QStringLiteral("柜机注册后自动建立格口模型：状态上报写入数据库，"
+                       "开门与心跳异常由业务层判定并推送事件，界面只负责呈现。"),
+        banner);
+    heroHint->setObjectName(QStringLiteral("heroHint"));
+    heroHint->setWordWrap(true);
+    heroHint->setAlignment(Qt::AlignLeft | Qt::AlignBottom);
+    auto *heroPic = new QLabel(banner);
+    heroPic->setPixmap(QPixmap(QStringLiteral(":/res/images/hero-locker.png"))
+                           .scaledToHeight(196, Qt::SmoothTransformation));
+    heroPic->setAlignment(Qt::AlignRight | Qt::AlignBottom);
+    bannerLayout->addWidget(heroHint, 1);
+    bannerLayout->addWidget(heroPic, 0);
+    tableLayout->addWidget(banner);
+
     body->addWidget(tableCard, 3);
 
     // ---- 最近事件 ----
@@ -76,14 +109,19 @@ DashboardPage::DashboardPage(LockerService *service, DeviceModel *deviceModel,
     refreshAll();
 }
 
-QFrame *DashboardPage::createStatCard(const QString &label, const QString &hint, QLabel **valueLabel)
+QFrame *DashboardPage::createStatCard(const QString &iconName, const QString &iconColor,
+                                      const QString &tint, const QString &label, const QString &hint,
+                                      QLabel **valueLabel)
 {
     auto *frame = new QFrame(this);
     frame->setObjectName(QStringLiteral("statCard"));
-    auto *layout = new QVBoxLayout(frame);
-    layout->setContentsMargins(16, 14, 16, 14);
-    layout->setSpacing(2);
+    auto *outer = new QHBoxLayout(frame);
+    outer->setContentsMargins(16, 16, 16, 16);
+    outer->setSpacing(12);
+    outer->addWidget(ui::badge(iconName, iconColor, tint, frame), 0, Qt::AlignTop);
 
+    auto *layout = new QVBoxLayout;
+    layout->setSpacing(2);
     auto *value = new QLabel(QStringLiteral("0"), frame);
     value->setObjectName(QStringLiteral("statValue"));
     auto *name = new QLabel(label, frame);
@@ -94,6 +132,7 @@ QFrame *DashboardPage::createStatCard(const QString &label, const QString &hint,
     layout->addWidget(value);
     layout->addWidget(name);
     layout->addWidget(tip);
+    outer->addLayout(layout, 1);
     *valueLabel = value;
     return frame;
 }
@@ -113,7 +152,6 @@ void DashboardPage::refreshAll()
     m_todayValue->setText(QStringLiteral("%1 次").arg(opened));
 
     m_alertValue->setText(QStringLiteral("待确认 %1").arg(m_eventModel->unackedCount()));
-    m_deviceTable->resizeColumnsToContents();
 }
 
 void DashboardPage::appendEvent(const EventRecord &event)

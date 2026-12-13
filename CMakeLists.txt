@@ -17,11 +17,17 @@ if(MINGW)
     add_compile_options(-finput-charset=UTF-8 -fexec-charset=UTF-8)
 endif()
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Widgets Network Sql Charts)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Widgets Network Sql Charts Svg)
 find_package(Qt6 QUIET COMPONENTS Test)
 
 add_subdirectory(src)
 add_subdirectory(simulator)
+
+# 可选：证据图生成工具（离屏渲染真实界面并截图，供课程设计报告使用）
+option(SMARTLOCKER_BUILD_TOOLS "构建截图等辅助工具" OFF)
+if(SMARTLOCKER_BUILD_TOOLS)
+    add_subdirectory(tools/shotgen)
+endif()
 
 enable_testing()
 if(TARGET Qt6::Test)

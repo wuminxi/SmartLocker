@@ -9,6 +9,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QStandardItemModel>
 #include <QTableView>
 #include <QVBoxLayout>
 
@@ -73,7 +74,28 @@ PickupPage::PickupPage(LockerService *service, CommandModel *commandModel, QWidg
 
     pickCard->layout()->addItem(pickLayout);
     left->addWidget(pickCard);
-    left->addStretch();
+
+    // ---- 左上：待取件包裹（双击一行即填入取件码） ----
+    QFrame *parcelCard = ui::card(QStringLiteral("待取件包裹"));
+    m_parcelModel = new QStandardItemModel(0, 4, this);
+    m_parcelModel->setHorizontalHeaderLabels({QStringLiteral("柜机"), QStringLiteral("格口"),
+                                              QStringLiteral("取件码"), QStringLiteral("存放时间")});
+    m_parcelTable = new QTableView(parcelCard);
+    m_parcelTable->setModel(m_parcelModel);
+    m_parcelTable->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_parcelTable->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_parcelTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_parcelTable->verticalHeader()->setVisible(false);
+    m_parcelTable->verticalHeader()->setDefaultSectionSize(30);
+    m_parcelTable->horizontalHeader()->setStretchLastSection(true);
+    m_parcelTable->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    m_parcelTable->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+    m_parcelTable->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+    m_parcelTable->setShowGrid(false);
+    m_parcelTable->setAlternatingRowColors(true);
+    m_parcelTable->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    parcelCard->layout()->addWidget(m_parcelTable);
+    left->addWidget(parcelCard, 1);
 
     auto *leftHost = new QWidget(this);
     leftHost->setLayout(left);
@@ -88,7 +110,12 @@ PickupPage::PickupPage(LockerService *service, CommandModel *commandModel, QWidg
     m_commandTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
     m_commandTable->verticalHeader()->setVisible(false);
     m_commandTable->verticalHeader()->setDefaultSectionSize(30);
-    m_commandTable->horizontalHeader()->setStretchLastSection(true);
+    m_commandTable->horizontalHeader()->setStretchLastSection(false);
+    for (int c = 0; c < CommandModel::ColumnCount; ++c)
+        m_commandTable->horizontalHeader()->setSectionResizeMode(c, QHeaderView::ResizeToContents);
+    m_commandTable->horizontalHeader()->setSectionResizeMode(CommandModel::ColStatus,
+                                                             QHeaderView::Stretch);
+    m_commandTable->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_commandTable->setShowGrid(false);
     m_commandTable->setAlternatingRowColors(true);
     cmdCard->layout()->addWidget(m_commandTable);
@@ -99,6 +126,15 @@ PickupPage::PickupPage(LockerService *service, CommandModel *commandModel, QWidg
     connect(m_codeInput, &QLineEdit::returnPressed, this, &PickupPage::onVerify);
     connect(m_codeInput, &QLineEdit::textChanged, this, [this](const QString &) { resetResult(); });
     connect(m_service, &LockerService::commandUpdated, this, &PickupPage::onCommandUpdated);
+    connect(m_service, &LockerService::doorsChanged, this, [this](const QString &) { refreshParcels(); });
+    connect(m_service, &LockerService::devicesChanged, this, [this]() { refreshParcels(); });
+    connect(m_parcelTable, &QTableView::doubleClicked, this, [this](const QModelIndex &index) {
+        const QModelIndex codeIndex = m_parcelModel->index(index.row(), 2);
+        m_codeInput->setText(codeIndex.data().toString());
+        onVerify();
+    });
+    refreshParcels();
+
     connect(m_service, &LockerService::doorsChanged, this, [this](const QString &deviceId) {
         if (deviceId == m_verifiedDevice && m_verifiedDoor > 0) {
             for (const DoorRecord &d : m_service->doors(deviceId)) {
@@ -114,6 +150,37 @@ PickupPage::PickupPage(LockerService *service, CommandModel *commandModel, QWidg
             }
         }
     });
+}
+
+void PickupPage::refreshParcels()
+{
+    if (!m_parcelModel)
+        return;
+    m_parcelModel->removeRows(0, m_parcelModel->rowCount());
+    int row = 0;
+    for (const DeviceRecord &dev : m_service->devices()) {
+        for (const DoorRecord &d : m_service->doors(dev.deviceId)) {
+            if (d.state != QLatin1String(proto::door::Occupied))
+                continue;
+            m_parcelModel->insertRow(row);
+            m_parcelModel->setItem(row, 0, new QStandardItem(dev.deviceId));
+            m_parcelModel->setItem(row, 1,
+                                   new QStandardItem(QStringLiteral("%1 号").arg(d.doorNo)));
+            auto *codeItem = new QStandardItem(d.parcelCode.isEmpty() ? QStringLiteral("—")
+                                                                    : d.parcelCode);
+            codeItem->setForeground(QColor(0x1D, 0x4E, 0xD8));
+            m_parcelModel->setItem(row, 2, codeItem);
+            m_parcelModel->setItem(row, 3, new QStandardItem(d.updatedAt));
+            ++row;
+        }
+    }
+}
+
+void PickupPage::pickupCode(const QString &code)
+{
+    m_codeInput->setText(code);
+    onVerify();
+    onOpen();
 }
 
 void PickupPage::resetResult()
@@ -159,6 +226,7 @@ void PickupPage::onVerify()
 
     m_verifiedDevice = deviceId;
     m_verifiedDoor = doorNo;
+    m_lastDoorNo = doorNo;
     const DeviceRecord dev = m_service->deviceById(deviceId);
     setResult(QStringLiteral("校验通过"),
               QStringLiteral("包裹位于柜机 %1（%2），%3 号格口。柜机当前在线，可下发开柜命令。")
@@ -191,7 +259,7 @@ void PickupPage::onCommandUpdated(qint64 commandId, const QString &status)
     if (status == QLatin1String("ok")) {
         setResult(QStringLiteral("开柜成功"),
                   QStringLiteral("柜机应答成功，%1 号格口柜门已打开，请取走包裹后关闭柜门。")
-                      .arg(m_verifiedDoor),
+                      .arg(m_lastDoorNo),
                   QStringLiteral("ok"));
     } else if (status == QLatin1String("retry")) {
         setResult(QStringLiteral("等待应答中"),

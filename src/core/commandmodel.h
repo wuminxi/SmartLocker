@@ -24,6 +24,8 @@ public:
     void prependCommand(const CommandRecord &rec);
     void updateStatus(qint64 id, const QString &status, int retries);
     void clear();
+    bool containsCommand(qint64 id) const;
+    CommandRecord commandAt(int row) const;
 
     static QString statusText(const QString &status);
 

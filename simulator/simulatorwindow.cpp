@@ -129,6 +129,7 @@ SimulatorWindow::SimulatorWindow(QWidget *parent)
     splitter->addWidget(rightBox);
     splitter->setStretchFactor(0, 2);
     splitter->setStretchFactor(1, 7);
+    splitter->setSizes({210, 1130});
     root->addWidget(splitter, 1);
 
     connect(btnConnect, &QPushButton::clicked, this, &SimulatorWindow::onConnectAll);
@@ -262,22 +263,27 @@ void SimulatorWindow::rebuildDoorGrid()
         auto *btn = new QPushButton(QString::number(d.no), m_gridHost);
         btn->setProperty("doorNo", d.no);
         btn->setMinimumSize(72, 50);
-        QString bg = QStringLiteral("#F4F6F9");
-        QString fg = QStringLiteral("#25313F");
+        QString bg = QStringLiteral("#F8FAFE");
+        QString fg = QStringLiteral("#64748B");
+        QString border = QStringLiteral("#E4EBF5");
         if (d.state == QLatin1String("occupied")) {
-            bg = QStringLiteral("#E8F1FB");
-            fg = QStringLiteral("#1F6FB2");
+            bg = QStringLiteral("#EFF6FF");
+            fg = QStringLiteral("#1D4ED8");
+            border = QStringLiteral("#BFD7F7");
         } else if (d.state == QLatin1String("fault")) {
-            bg = QStringLiteral("#FDECEA");
+            bg = QStringLiteral("#FEF3F1");
             fg = QStringLiteral("#C0392B");
+            border = QStringLiteral("#F3BEB6");
         } else if (d.state == QLatin1String("open")) {
-            bg = QStringLiteral("#FFF4E0");
-            fg = QStringLiteral("#B9770B");
+            bg = QStringLiteral("#FFF9EC");
+            fg = QStringLiteral("#B45309");
+            border = QStringLiteral("#F2CE8E");
         }
         btn->setStyleSheet(QStringLiteral(
-                               "QPushButton{background:%1;color:%2;border:1px solid #D5DDE8;"
-                               "border-radius:8px;font-size:15px;font-weight:700;}")
-                               .arg(bg, fg));
+                               "QPushButton{background:%1;color:%2;border:1px solid %3;"
+                               "border-radius:10px;font-size:16px;font-weight:700;}"
+                               "QPushButton:hover{border-color:#2F6FED;}")
+                               .arg(bg, fg, border));
         connect(btn, &QPushButton::clicked, this, &SimulatorWindow::onDoorClicked);
         m_gridLayout->addWidget(btn, i / columns, i % columns);
         m_doorButtons.insert(d.no, btn);

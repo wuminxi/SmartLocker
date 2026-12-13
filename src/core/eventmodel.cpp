@@ -35,7 +35,11 @@ QVariant EventModel::data(const QModelIndex &index, int role) const
         case ColDoor: return e.doorNo > 0 ? QStringLiteral("%1 号").arg(e.doorNo) : QStringLiteral("—");
         case ColType: return typeText(e.type);
         case ColMessage: return e.message;
-        case ColAcked: return e.acked ? QStringLiteral("已确认") : QStringLiteral("待确认");
+        case ColAcked:
+            // 提示级事件只做留痕，无需人工确认，避免与「待确认告警」统计口径冲突
+            if (e.level == QLatin1String("info"))
+                return QStringLiteral("—");
+            return e.acked ? QStringLiteral("已确认") : QStringLiteral("待确认");
         default: break;
         }
         break;

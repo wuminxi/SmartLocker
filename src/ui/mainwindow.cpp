@@ -19,6 +19,8 @@
 #include <QCloseEvent>
 #include <QDateTime>
 #include <QDir>
+#include <QElapsedTimer>
+#include <QFile>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QListWidget>
@@ -61,6 +63,12 @@ MainWindow::MainWindow(QWidget *parent)
     connect(m_service, &LockerService::toast, this, &MainWindow::showToast);
     connect(m_service, &LockerService::commandUpdated, this,
             [this](qint64 id, const QString &status) {
+                // 新命令先落表，再更新状态，保证「命令下发记录」实时可见
+                if (m_commandModel->rowCount() == 0
+                    || m_commandModel->commandAt(0).id != id) {
+                    if (!m_commandModel->containsCommand(id))
+                        m_commandModel->setCommands(m_db.recentCommands(50));
+                }
                 m_commandModel->updateStatus(id, status, 0);
                 if (status == QLatin1String("ok"))
                     showToast(QStringLiteral("柜机应答：开柜成功"), QStringLiteral("info"));
@@ -96,37 +104,67 @@ void MainWindow::setupUi()
     // ---- 左侧导航 ----
     auto *sidebar = new QWidget(root);
     sidebar->setObjectName(QStringLiteral("sidebar"));
-    sidebar->setFixedWidth(196);
+    sidebar->setFixedWidth(210);
     auto *sideLayout = new QVBoxLayout(sidebar);
-    sideLayout->setContentsMargins(0, 20, 0, 12);
-    sideLayout->setSpacing(6);
+    sideLayout->setContentsMargins(0, 18, 0, 14);
+    sideLayout->setSpacing(8);
 
     auto *brandBox = new QWidget(sidebar);
-    auto *brandLayout = new QVBoxLayout(brandBox);
-    brandLayout->setContentsMargins(20, 0, 16, 10);
-    brandLayout->setSpacing(2);
+    auto *brandRow = new QHBoxLayout(brandBox);
+    brandRow->setContentsMargins(18, 0, 14, 12);
+    brandRow->setSpacing(10);
+
+    auto *brandBadge = new QLabel(brandBox);
+    brandBadge->setObjectName(QStringLiteral("brandBadge"));
+    brandBadge->setFixedSize(38, 38);
+    brandBadge->setAlignment(Qt::AlignCenter);
+    brandBadge->setPixmap(theme::pixmap(QStringLiteral("lock-keyhole"), QStringLiteral("#FFFFFF"), 21));
+
+    auto *brandText = new QVBoxLayout;
+    brandText->setSpacing(1);
     auto *brand = new QLabel(QStringLiteral("SmartLocker"), brandBox);
     brand->setObjectName(QStringLiteral("brandTitle"));
     auto *brandSub = new QLabel(QStringLiteral("智能快递柜监控平台"), brandBox);
     brandSub->setObjectName(QStringLiteral("brandSub"));
-    brandLayout->addWidget(brand);
-    brandLayout->addWidget(brandSub);
+    brandText->addWidget(brand);
+    brandText->addWidget(brandSub);
+
+    brandRow->addWidget(brandBadge);
+    brandRow->addLayout(brandText, 1);
     sideLayout->addWidget(brandBox);
 
     m_nav = new QListWidget(sidebar);
     m_nav->setObjectName(QStringLiteral("nav"));
-    m_nav->addItem(QStringLiteral("运行总览"));
-    m_nav->addItem(QStringLiteral("柜机与格口"));
-    m_nav->addItem(QStringLiteral("取件开柜"));
-    m_nav->addItem(QStringLiteral("事件告警"));
-    m_nav->addItem(QStringLiteral("通信日志"));
-    m_nav->addItem(QStringLiteral("统计分析"));
+    m_nav->setIconSize(QSize(18, 18));
+    m_nav->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_nav->addItem(QStringLiteral(" 运行总览"));
+    m_nav->addItem(QStringLiteral(" 柜机与格口"));
+    m_nav->addItem(QStringLiteral(" 取件开柜"));
+    m_nav->addItem(QStringLiteral(" 事件告警"));
+    m_nav->addItem(QStringLiteral(" 通信日志"));
+    m_nav->addItem(QStringLiteral(" 统计分析"));
     sideLayout->addWidget(m_nav, 1);
 
-    auto *verLabel = new QLabel(QStringLiteral("版本 1.0.0 · Qt 6.11.2"), sidebar);
-    verLabel->setObjectName(QStringLiteral("brandSub"));
-    verLabel->setContentsMargins(20, 0, 0, 0);
-    sideLayout->addWidget(verLabel);
+    // 侧边栏底部：版本信息小卡
+    auto *foot = new QFrame(sidebar);
+    foot->setObjectName(QStringLiteral("sidebarFoot"));
+    auto *footLayout = new QVBoxLayout(foot);
+    footLayout->setContentsMargins(14, 10, 14, 10);
+    footLayout->setSpacing(3);
+    auto *footTitle = new QLabel(QStringLiteral("运行环境"), foot);
+    footTitle->setObjectName(QStringLiteral("sidebarFootText"));
+    auto *footValue = new QLabel(QStringLiteral("Qt 6.11 · MinGW 64"), foot);
+    footValue->setObjectName(QStringLiteral("sidebarFootText"));
+    auto *verLabel = new QLabel(QStringLiteral("版本 1.0.0 · TCP :9100"), foot);
+    verLabel->setObjectName(QStringLiteral("sidebarFootText"));
+    footLayout->addWidget(footTitle);
+    footLayout->addWidget(footValue);
+    footLayout->addWidget(verLabel);
+    auto *footWrap = new QWidget(sidebar);
+    auto *footWrapLayout = new QHBoxLayout(footWrap);
+    footWrapLayout->setContentsMargins(14, 0, 14, 0);
+    footWrapLayout->addWidget(foot);
+    sideLayout->addWidget(footWrap);
 
     rootLayout->addWidget(sidebar);
 
@@ -153,16 +191,16 @@ void MainWindow::setupUi()
     headerLayout->addLayout(titleBox);
     headerLayout->addStretch();
 
-    m_pillPort = ui::pill(QStringLiteral("监听 :9100"), header);
-    m_pillOnline = ui::pill(QStringLiteral("在线柜机 0"), header);
-    m_pillAlert = ui::pill(QStringLiteral("待确认告警 0"), header);
+    m_pillPort = ui::pill(QStringLiteral("<span style='color:#2F6FED'>●</span>&nbsp;监听 :9100"), header);
+    m_pillOnline = ui::pill(QStringLiteral("<span style='color:#0F9D68'>●</span>&nbsp;在线柜机 0"), header);
+    m_pillAlert = ui::pill(QStringLiteral("<span style='color:#B6C0CE'>●</span>&nbsp;待确认告警 0"), header);
     m_pillClock = ui::pill(QStringLiteral("--:--:--"), header);
     headerLayout->addWidget(m_pillPort);
-    headerLayout->addSpacing(6);
+    headerLayout->addSpacing(8);
     headerLayout->addWidget(m_pillOnline);
-    headerLayout->addSpacing(6);
+    headerLayout->addSpacing(8);
     headerLayout->addWidget(m_pillAlert);
-    headerLayout->addSpacing(6);
+    headerLayout->addSpacing(8);
     headerLayout->addWidget(m_pillClock);
     mainLayout->addWidget(header);
 
@@ -212,6 +250,19 @@ void MainWindow::setupUi()
     connect(m_logsPage, &LogsPage::toastRequested, this, &MainWindow::showToast);
 
     m_nav->setCurrentRow(0);
+    updateNavIcons();
+}
+
+void MainWindow::updateNavIcons()
+{
+    static const QStringList icons{QStringLiteral("layout-dashboard"), QStringLiteral("grid-2x2"),
+                                   QStringLiteral("key-round"), QStringLiteral("bell-ring"),
+                                   QStringLiteral("scroll-text"), QStringLiteral("chart-column")};
+    const int current = m_nav->currentRow();
+    for (int i = 0; i < m_nav->count() && i < icons.size(); ++i) {
+        const QString color = (i == current) ? QStringLiteral("#FFFFFF") : QStringLiteral("#93A8C2");
+        m_nav->item(i)->setIcon(theme::icon(icons.at(i), color, 18));
+    }
 }
 
 void MainWindow::setupService()
@@ -280,6 +331,7 @@ void MainWindow::onNavChanged(int row)
     m_stack->setCurrentIndex(row);
     m_pageTitle->setText(titles.at(row));
     m_pageSub->setText(subs.at(row));
+    updateNavIcons();
 
     if (row == 1)
         m_lockersPage->refreshDeviceList();
@@ -308,13 +360,13 @@ void MainWindow::onEventRaised(const EventRecord &)
 void MainWindow::onListening(quint16 port)
 {
     m_port = port;
-    m_pillPort->setText(QStringLiteral("监听 :%1").arg(port));
+    m_pillPort->setText(QStringLiteral("<span style='color:#2F6FED'>●</span>&nbsp;监听 :%1").arg(port));
     showToast(QStringLiteral("TCP 服务已启动，监听端口 %1").arg(port), QStringLiteral("info"));
 }
 
 void MainWindow::onListenFailed(const QString &reason)
 {
-    m_pillPort->setText(QStringLiteral("监听失败"));
+    m_pillPort->setText(QStringLiteral("<span style='color:#D14343'>●</span>&nbsp;监听失败"));
     showToast(QStringLiteral("端口监听失败：%1").arg(reason), QStringLiteral("critical"));
 }
 
@@ -350,12 +402,18 @@ void MainWindow::showToast(const QString &message, const QString &level)
 
 void MainWindow::refreshPills()
 {
-    m_pillOnline->setText(QStringLiteral("在线柜机 %1").arg(m_service->onlineDeviceCount()));
+    const int online = m_service->onlineDeviceCount();
+    m_pillOnline->setText(QStringLiteral("<span style='color:%1'>●</span>&nbsp;在线柜机 %2")
+                              .arg(online > 0 ? QStringLiteral("#0F9D68") : QStringLiteral("#B6C0CE"))
+                              .arg(online));
     const int alert = m_db.unackedEventCount();
-    m_pillAlert->setText(QStringLiteral("待确认告警 %1").arg(alert));
+    m_pillAlert->setText(QStringLiteral("<span style='color:%1'>●</span>&nbsp;待确认告警 %2")
+                             .arg(alert > 0 ? QStringLiteral("#D14343") : QStringLiteral("#B6C0CE"))
+                             .arg(alert));
     if (alert > 0) {
         m_pillAlert->setStyleSheet(
-            QStringLiteral("background:#FDECEA;color:#C0392B;border-radius:10px;padding:3px 10px;font-size:11px;"));
+            QStringLiteral("background:#FEF2F2;border:1px solid #F5C9C6;border-radius:12px;"
+                           "padding:4px 12px;font-size:11px;color:#C0392B;"));
     } else {
         m_pillAlert->setStyleSheet(QString());
     }
@@ -364,4 +422,37 @@ void MainWindow::refreshPills()
 void MainWindow::tickClock()
 {
     m_pillClock->setText(QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss")));
+}
+
+void MainWindow::runPickupDemo(const QString &code)
+{
+    if (m_pickupPage)
+        m_pickupPage->pickupCode(code);
+}
+
+QStringList MainWindow::exportPageShots(const QString &dir)
+{
+    QStringList files;
+    if (!QDir().mkpath(dir))
+        return files;
+
+    static const QStringList names = {
+        QStringLiteral("01-运行总览"), QStringLiteral("02-柜机与格口"), QStringLiteral("03-取件开柜"),
+        QStringLiteral("04-事件告警"), QStringLiteral("05-通信日志"), QStringLiteral("06-统计分析")};
+
+    const int rows = m_nav->count();
+    statusBar()->hide();
+    if (m_toast)
+        m_toast->hide();
+    for (int i = 0; i < rows && i < names.size(); ++i) {
+        m_nav->setCurrentRow(i);
+        QCoreApplication::processEvents();
+        QCoreApplication::processEvents();
+        const QString path = QDir(dir).filePath(names.at(i) + QStringLiteral(".png"));
+        if (grab().save(path, "PNG"))
+            files << path;
+    }
+    m_nav->setCurrentRow(0);
+    QCoreApplication::processEvents();
+    return files;
 }

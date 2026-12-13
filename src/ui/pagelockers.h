@@ -32,6 +32,7 @@ signals:
 
 private slots:
     void onDeviceSelectionChanged();
+    void onDoorsChanged(const QString &deviceId);
     void onDoorButtonClicked();
     void onStoreParcel();
     void onOpenDoor();

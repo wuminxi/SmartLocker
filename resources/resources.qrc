@@ -1,0 +1,27 @@
+<RCC>
+    <qresource prefix="/res">
+        <file alias="icons/layout-dashboard.svg">icons/layout-dashboard.svg</file>
+        <file alias="icons/grid-2x2.svg">icons/grid-2x2.svg</file>
+        <file alias="icons/key-round.svg">icons/key-round.svg</file>
+        <file alias="icons/bell-ring.svg">icons/bell-ring.svg</file>
+        <file alias="icons/scroll-text.svg">icons/scroll-text.svg</file>
+        <file alias="icons/chart-column.svg">icons/chart-column.svg</file>
+        <file alias="icons/chart-pie.svg">icons/chart-pie.svg</file>
+        <file alias="icons/server.svg">icons/server.svg</file>
+        <file alias="icons/package.svg">icons/package.svg</file>
+        <file alias="icons/package-open.svg">icons/package-open.svg</file>
+        <file alias="icons/package-check.svg">icons/package-check.svg</file>
+        <file alias="icons/door-open.svg">icons/door-open.svg</file>
+        <file alias="icons/clock.svg">icons/clock.svg</file>
+        <file alias="icons/wifi.svg">icons/wifi.svg</file>
+        <file alias="icons/shield-check.svg">icons/shield-check.svg</file>
+        <file alias="icons/circle-alert.svg">icons/circle-alert.svg</file>
+        <file alias="icons/circle-check-big.svg">icons/circle-check-big.svg</file>
+        <file alias="icons/search.svg">icons/search.svg</file>
+        <file alias="icons/download.svg">icons/download.svg</file>
+        <file alias="icons/inbox.svg">icons/inbox.svg</file>
+        <file alias="icons/trending-up.svg">icons/trending-up.svg</file>
+        <file alias="icons/lock-keyhole.svg">icons/lock-keyhole.svg</file>
+        <file alias="images/hero-locker.png">images/hero-locker.png</file>
+    </qresource>
+</RCC>

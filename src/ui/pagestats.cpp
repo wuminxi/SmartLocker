@@ -104,12 +104,13 @@ void StatsPage::rebuildPieChart()
             series->append(QStringLiteral("其他 %1").arg(other), other);
     }
 
-    const QList<QColor> palette{QColor(0x9A, 0xB4, 0xCC), QColor(0x1F, 0x6F, 0xB2),
-                                QColor(0xC0, 0x39, 0x2B), QColor(0xE1, 0x8A, 0x00)};
+    const QList<QColor> palette{QColor(0x2F, 0x6F, 0xED), QColor(0xF2, 0xA0, 0x3A),
+                                QColor(0xD9, 0x4B, 0x3F), QColor(0x8E, 0x9B, 0xB0)};
     int i = 0;
     for (QPieSlice *slice : series->slices()) {
         slice->setLabelVisible(true);
         slice->setLabelPosition(QPieSlice::LabelOutside);
+        slice->setLabelColor(QColor(0x3A, 0x4A, 0x60));
         slice->setBrush(palette.at(i % palette.size()));
         slice->setBorderColor(Qt::white);
         slice->setBorderWidth(2);
@@ -120,9 +121,12 @@ void StatsPage::rebuildPieChart()
     chart->addSeries(series);
     chart->setTitle(QString());
     chart->legend()->setAlignment(Qt::AlignBottom);
+    chart->legend()->setLabelColor(QColor(0x4A, 0x5A, 0x70));
     chart->setBackgroundRoundness(0);
     chart->setBackgroundBrush(Qt::white);
     chart->setMargins(QMargins(4, 4, 4, 4));
+    // 环形图：中间留白，视觉更轻
+    series->setHoleSize(0.42);
     m_pieView->setChart(chart);
 }
 
@@ -130,8 +134,8 @@ void StatsPage::rebuildBarChart()
 {
     const QVector<HourCount> buckets = m_db->openCountByHour(12);
     auto *set = new QBarSet(QStringLiteral("开柜次数"));
-    set->setColor(QColor(0x1F, 0x6F, 0xB2));
-    set->setBorderColor(QColor(0x1A, 0x5E, 0x97));
+    set->setColor(QColor(0x2F, 0x6F, 0xED));
+    set->setBorderColor(QColor(0x25, 0x58, 0xC4));
 
     QStringList categories;
     int maxValue = 1;
